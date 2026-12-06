@@ -1,0 +1,112 @@
+{
+  "scenario_normal_patrol": [
+    {
+      "frame_id": 1,
+      "timestamp": "2026-12-07T12:00:00Z",
+      "telemetry": {
+        "zone": "main_gate",
+        "altitude_m": 20.0,
+        "lat": 28.6139,
+        "lon": 77.2090,
+        "battery_pct": 95
+      },
+      "description": "Blue Ford F150 pickup truck enters through main gate barrier.",
+      "detected_objects": ["truck"]
+    },
+    {
+      "frame_id": 2,
+      "timestamp": "2026-12-07T12:05:00Z",
+      "telemetry": {
+        "zone": "parking_bay",
+        "altitude_m": 20.0,
+        "lat": 28.6145,
+        "lon": 77.2095,
+        "battery_pct": 93
+      },
+      "description": "Blue Ford F150 parked in authorized visitor parking space.",
+      "detected_objects": ["truck"]
+    },
+    {
+      "frame_id": 3,
+      "timestamp": "2026-12-07T12:30:00Z",
+      "telemetry": {
+        "zone": "main_gate",
+        "altitude_m": 20.0,
+        "lat": 28.6139,
+        "lon": 77.2090,
+        "battery_pct": 85
+      },
+      "description": "Blue Ford F150 leaves property via main gate exit.",
+      "detected_objects": ["truck"]
+    }
+  ],
+  "scenario_midnight_loitering": [
+    {
+      "frame_id": 101,
+      "timestamp": "2026-12-07T00:01:00Z",
+      "telemetry": {
+        "zone": "main_gate",
+        "altitude_m": 15.0,
+        "lat": 28.6139,
+        "lon": 77.2090,
+        "battery_pct": 80
+      },
+      "description": "Single individual in dark hoodie standing near main gate access keypad.",
+      "detected_objects": ["person"]
+    },
+    {
+      "frame_id": 102,
+      "timestamp": "2026-12-07T00:04:00Z",
+      "telemetry": {
+        "zone": "main_gate",
+        "altitude_m": 15.0,
+        "lat": 28.6139,
+        "lon": 77.2090,
+        "battery_pct": 78
+      },
+      "description": "Same individual pacing back and forth near the gate barrier without entering an access code.",
+      "detected_objects": ["person"]
+    },
+    {
+      "frame_id": 103,
+      "timestamp": "2026-12-07T00:07:00Z",
+      "telemetry": {
+        "zone": "main_gate",
+        "altitude_m": 15.0,
+        "lat": 28.6139,
+        "lon": 77.2090,
+        "battery_pct": 76
+      },
+      "description": "Individual attempting to force the manual lock mechanism on the side pedestrian gate.",
+      "detected_objects": ["person"]
+    }
+  ],
+  "scenario_telemetry_anomaly": [
+    {
+      "frame_id": 201,
+      "timestamp": "2026-12-07T15:00:00Z",
+      "telemetry": {
+        "zone": "north_perimeter",
+        "altitude_m": 20.0,
+        "lat": 28.6160,
+        "lon": 77.2100,
+        "battery_pct": 40
+      },
+      "description": "Routine perimeter fence scan, clear of obstructions.",
+      "detected_objects": []
+    },
+    {
+      "frame_id": 202,
+      "timestamp": "2026-12-07T15:02:00Z",
+      "telemetry": {
+        "zone": "restricted_warehouse",
+        "altitude_m": 3.8,
+        "lat": 28.6170,
+        "lon": 77.2110,
+        "battery_pct": 12
+      },
+      "description": "Critical low altitude warning inside restricted warehouse flight corridor with low battery.",
+      "detected_objects": []
+    }
+  ]
+}
