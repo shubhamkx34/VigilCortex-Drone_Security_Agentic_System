@@ -51,7 +51,7 @@ vector_store = PGVector(
 )
 
 #*****************************************************************************************************************************
-# PostgreSQL Tables Setup (for Exact Time/Object Filters & Alerts)
+# PostgreSQL Tables Setup & Safe Schema Migration
 def get_db_conn():
     return psycopg.connect(RAW_DB_URL, row_factory=dict_row)
 
@@ -89,9 +89,20 @@ def init_db():
                 rule_name TEXT NOT NULL,
                 reason TEXT NOT NULL,
                 recommended_action TEXT NOT NULL,
-                acknowledged BOOLEAN DEFAULT FALSE
+                acknowledged BOOLEAN DEFAULT FALSE,
+                action_mode TEXT DEFAULT 'ALERT_ONLY',
+                system_command TEXT,
+                hitl_options JSONB DEFAULT '[]'::jsonb,
+                hitl_decision TEXT,
+                origin_zone TEXT
             );
         """)
+        # Safe migrations for pre-existing tables
+        conn.execute("ALTER TABLE alerts ADD COLUMN IF NOT EXISTS action_mode TEXT DEFAULT 'ALERT_ONLY';")
+        conn.execute("ALTER TABLE alerts ADD COLUMN IF NOT EXISTS system_command TEXT;")
+        conn.execute("ALTER TABLE alerts ADD COLUMN IF NOT EXISTS hitl_options JSONB DEFAULT '[]'::jsonb;")
+        conn.execute("ALTER TABLE alerts ADD COLUMN IF NOT EXISTS hitl_decision TEXT;")
+        conn.execute("ALTER TABLE alerts ADD COLUMN IF NOT EXISTS origin_zone TEXT;")
         conn.commit()
 
 
@@ -116,7 +127,6 @@ def save_session_summary(session_id: str, summary: str):
 
 
 def index_frame(session_id: str, frame: FrameInput):
-    # 1. Save structured record in PostgreSQL for exact filtering
     with get_db_conn() as conn:
         conn.execute(
             """
@@ -138,7 +148,6 @@ def index_frame(session_id: str, frame: FrameInput):
         )
         conn.commit()
 
-    # 2. Save frame text + metadata in PGVector for semantic search
     objects_text = ", ".join(frame.detected_objects) if frame.detected_objects else "none"
     content = (
         f"Frame {frame.frame_id} | Time: {frame.timestamp.isoformat()} | "
@@ -165,8 +174,9 @@ def save_alert(session_id: str, alert: Alert):
             """
             INSERT INTO alerts (
                 alert_id, session_id, frame_id, timestamp, severity,
-                rule_name, reason, recommended_action, acknowledged
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                rule_name, reason, recommended_action, acknowledged,
+                action_mode, system_command, hitl_options, hitl_decision, origin_zone
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (alert_id) DO NOTHING;
             """,
             (
@@ -179,6 +189,11 @@ def save_alert(session_id: str, alert: Alert):
                 alert.reason,
                 alert.recommended_action,
                 alert.acknowledged,
+                alert.action_mode,
+                alert.system_command,
+                Jsonb(alert.hitl_options),
+                alert.hitl_decision,
+                alert.origin_zone,
             ),
         )
         conn.commit()
@@ -242,3 +257,76 @@ def acknowledge_alert(alert_id: str) -> bool:
         )
         conn.commit()
         return cur.rowcount > 0
+
+
+def resolve_alert_hitl(alert_id: str, decision: str, system_command: str) -> Optional[dict]:
+    with get_db_conn() as conn:
+        row = conn.execute(
+            """
+            UPDATE alerts
+            SET hitl_decision = %s,
+                system_command = %s,
+                acknowledged = TRUE
+            WHERE alert_id = %s
+            RETURNING *;
+            """,
+            (decision, system_command, alert_id),
+        ).fetchone()
+        conn.commit()
+        return row
+
+
+#*****************************************************************************************************************************
+# Patrol History & Manual Reset
+def get_sessions_history() -> List[dict]:
+    sql = """
+        SELECT
+            s.session_id,
+            s.scenario_name,
+            s.summary,
+            s.created_at,
+            COUNT(DISTINCT f.id) AS frame_count,
+            COUNT(DISTINCT a.alert_id) AS alert_count,
+            COUNT(DISTINCT CASE WHEN a.severity = 'CRITICAL' THEN a.alert_id END) AS critical_count
+        FROM patrol_sessions s
+        LEFT JOIN frame_logs f ON s.session_id = f.session_id
+        LEFT JOIN alerts a ON s.session_id = a.session_id
+        GROUP BY s.session_id, s.scenario_name, s.summary, s.created_at
+        ORDER BY s.created_at DESC;
+    """
+    with get_db_conn() as conn:
+        return conn.execute(sql).fetchall()
+
+
+def get_session_details(session_id: str) -> dict:
+    with get_db_conn() as conn:
+        session = conn.execute(
+            "SELECT * FROM patrol_sessions WHERE session_id = %s;",
+            (session_id,),
+        ).fetchone()
+        frames = conn.execute(
+            "SELECT * FROM frame_logs WHERE session_id = %s ORDER BY timestamp ASC;",
+            (session_id,),
+        ).fetchall()
+        alerts = conn.execute(
+            "SELECT * FROM alerts WHERE session_id = %s ORDER BY timestamp DESC;",
+            (session_id,),
+        ).fetchall()
+
+    return {
+        "session": session,
+        "frames": frames,
+        "alerts": alerts,
+    }
+
+
+def reset_db():
+    with get_db_conn() as conn:
+        conn.execute("TRUNCATE TABLE patrol_sessions, frame_logs, alerts RESTART IDENTITY;")
+        conn.commit()
+
+    try:
+        vector_store.delete_collection()
+    except Exception:
+        pass
+    vector_store.create_collection()
