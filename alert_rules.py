@@ -18,15 +18,12 @@ AUTHORIZED_KEYWORDS = ("authorized", "scheduled", "valid", "verified", "permit",
 UNATTENDED_OBJECTS = ("backpack", "bag", "package", "crate", "box", "case")
 VEHICLE_OBJECTS = ("truck", "van", "car")
 
-
 def _make_alert_id() -> str:
     return f"alert-{uuid.uuid4().hex[:8]}"
-
 
 def _is_authorized_context(description: str) -> bool:
     low = description.lower()
     return any(word in low for word in AUTHORIZED_KEYWORDS)
-
 
 #*****************************************************************************************************************************
 # Rule 1: Critical Low Altitude -> Autonomous Climb to 120m Standard (NO HITL)
@@ -53,7 +50,6 @@ def rule_critical_altitude(frame: FrameInput, state: dict) -> Optional[Alert]:
         )
     return None
 
-
 #*****************************************************************************************************************************
 # Rule 2: Critical Battery (<= 5%) -> Autonomous Emergency Landing at Source Point (NO HITL)
 def rule_battery_critical(frame: FrameInput, state: dict) -> Optional[Alert]:
@@ -79,7 +75,6 @@ def rule_battery_critical(frame: FrameInput, state: dict) -> Optional[Alert]:
             origin_zone=origin,
         )
     return None
-
 
 #*****************************************************************************************************************************
 # Rule 3: Low Battery (6% to 20%) -> HITL Decision Prompt in Alerts Section
@@ -116,7 +111,6 @@ def rule_battery_low_hitl(frame: FrameInput, state: dict) -> Optional[Alert]:
         )
     return None
 
-
 #*****************************************************************************************************************************
 # Rule 4: Active Perimeter Tampering / Forced Entry (Dynamic Action per Threat)
 def rule_perimeter_tampering(frame: FrameInput, state: dict) -> Optional[Alert]:
@@ -146,7 +140,6 @@ def rule_perimeter_tampering(frame: FrameInput, state: dict) -> Optional[Alert]:
         action_mode="ALERT_ONLY",
         origin_zone=state.get("origin_zone", DEFAULT_ORIGIN_ZONE),
     )
-
 
 #*****************************************************************************************************************************
 # Rule 5: Midnight Perimeter Intrusion (Deduplicated & Escalated on Repeat)
@@ -192,7 +185,6 @@ def rule_midnight_intrusion(frame: FrameInput, state: dict) -> Optional[Alert]:
     # Suppress redundant 3rd+ identical alert in the same zone
     return None
 
-
 #*****************************************************************************************************************************
 # Rule 6: Restricted Warehouse Unauthorized Access (Deduplicated)
 def rule_restricted_warehouse(frame: FrameInput, state: dict) -> Optional[Alert]:
@@ -224,7 +216,6 @@ def rule_restricted_warehouse(frame: FrameInput, state: dict) -> Optional[Alert]
         origin_zone=state.get("origin_zone", DEFAULT_ORIGIN_ZONE),
     )
 
-
 #*****************************************************************************************************************************
 # Rule 7: Unattended / Abandoned Object Detection
 def rule_abandoned_object(frame: FrameInput, state: dict) -> Optional[Alert]:
@@ -250,7 +241,6 @@ def rule_abandoned_object(frame: FrameInput, state: dict) -> Optional[Alert]:
         action_mode="ALERT_ONLY",
         origin_zone=state.get("origin_zone", DEFAULT_ORIGIN_ZONE),
     )
-
 
 #*****************************************************************************************************************************
 # Rule 8: Repeat Unverified Vehicle Surveillance (Cross-Frame Memory)
@@ -284,7 +274,6 @@ def rule_repeat_vehicle_surveillance(frame: FrameInput, state: dict) -> Optional
             )
     return None
 
-
 #*****************************************************************************************************************************
 # Extensible Rule Registry
 RULE_REGISTRY: List[Callable[[FrameInput, dict], Optional[Alert]]] = [
@@ -298,7 +287,6 @@ RULE_REGISTRY: List[Callable[[FrameInput, dict], Optional[Alert]]] = [
     rule_repeat_vehicle_surveillance,
 ]
 
-
 def evaluate_rules(frame: FrameInput, session_state: Optional[dict] = None) -> List[Alert]:
     state = session_state if session_state is not None else {}
     triggered: List[Alert] = []
@@ -307,7 +295,6 @@ def evaluate_rules(frame: FrameInput, session_state: Optional[dict] = None) -> L
         if alert:
             triggered.append(alert)
     return triggered
-
 
 def evaluate_hard_rules(frame: FrameInput) -> Optional[Alert]:
     alerts = evaluate_rules(frame, {})
