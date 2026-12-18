@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VigilCortex — Drone Security Analyst</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#0B171C',
+        'on-surface': '#E7F0F2',
+        'surface-container': '#112229',
+        'surface-container-high': '#1B3641',
+        'on-surface-variant': '#93AAB1',
+        'outline': '#25414B',
+        'primary': '#86D3E8',
+        'on-primary': '#06222B',
+        'primary-hover': '#ACEDFF',
+        'primary-container': '#003640',
+        'on-primary-container': '#D8F6FF',
+        'warning': '#F0B252',
+        'on-warning': '#291800',
+        'warning-container': '#442B00',
+        'on-warning-container': '#FFDDB1',
+        'error': '#FF6B5E',
+        'on-error': '#2A0A07',
+        'error-container': '#410002',
+        'on-error-container': '#FFDAD6',
+        'success': '#62D1A4',
+        'on-success': '#002115',
+        'success-container': '#003826',
+        'on-success-container': '#BDFFDE',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'xl': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'title': ['"Hanken Grotesk"', 'sans-serif'],
+        'body': ['"Hanken Grotesk"', 'sans-serif'],
+        'label': ['"Hanken Grotesk"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+    },
+  },
+};
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <style>
+    html { height: 100%; overflow: hidden; background: #0B171C; color-scheme: dark; }
+    body { height: 100vh; height: 100dvh; min-height: 580px; overflow: hidden; }
+    @media (max-height: 579px), (max-width: 999px) { html { overflow: auto; } body { min-width: 1000px; } }
+
+    .map-card {
+      min-height: 360px;
+      background-color: #0D1C22;
+      background-image:
+        linear-gradient(rgba(37,65,75,.24) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(37,65,75,.24) 1px, transparent 1px);
+      background-size: 24px 24px, 24px 24px;
+    }
+    .panel { background: #112229; border: 1px solid #25414B; border-radius: 10px; }
+    .brief-card {
+      background: #112229;
+      border: 1px solid #25414B;
+      border-left: 3px solid #86D3E8;
+      border-radius: 10px;
+      transition: border-color .15s;
+    }
+    .brief-card[data-tone="alert"] { border-left-color: #FF6B5E; border-color: rgba(255,107,94,.4); }
+    .brief-card[data-tone="ok"] { border-left-color: #62D1A4; }
+    .brief-card[data-tone="run"] { border-left-color: #86D3E8; }
+
+    .thin-scroll { scrollbar-width: thin; scrollbar-color: #25414B transparent; }
+    .thin-scroll::-webkit-scrollbar { width: 5px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #25414B; border-radius: 4px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 32px; padding: 0 12px; border-radius: 6px;
+      font: 600 13px/1 'Hanken Grotesk', sans-serif;
+      border: 1px solid #25414B; background: #0B171C; color: #E7F0F2;
+      transition: background-color .15s, border-color .15s, color .15s, opacity .15s;
+      white-space: nowrap; cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { background: #1B3641; border-color: #3a6270; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn:focus-visible, .chip-btn:focus-visible, #openAnalystBtn:focus-visible { outline: 2px solid #86D3E8; outline-offset: 2px; }
+    .btn-pri { background: #86D3E8; border-color: #86D3E8; color: #06222B; }
+    .btn-pri:hover:not(:disabled) { background: #ACEDFF; border-color: #ACEDFF; }
+    .btn-warn { background: #442B00; border-color: #F0B252; color: #FFDDB1; }
+    .btn-warn:hover:not(:disabled) { background: #F0B252; color: #291800; }
+    .btn-danger { border-color: rgba(255,107,94,.45); color: #FF6B5E; background: #0B171C; }
+    .btn-danger:hover:not(:disabled) { background: #410002; border-color: #FF6B5E; color: #FFDAD6; }
+    .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
+    .btn-ghost { background: transparent; border-color: transparent; color: #C5D6DC; font-weight: 500; }
+    .btn-ghost:hover:not(:disabled) { background: #16303a; border-color: transparent; color: #E7F0F2; }
+
+    input.field, select.field, textarea.field {
+      height: 32px; border-radius: 6px;
+      background-color: #0B171C !important;
+      border: 1px solid #25414B !important;
+      color: #E7F0F2 !important;
+      padding: 0 11px;
+      font: 400 13px/1.2 'Hanken Grotesk', sans-serif;
+      width: 100%;
+      box-shadow: none !important;
+      transition: border-color .15s, background-color .15s;
+    }
+    input.field:focus, select.field:focus, textarea.field:focus {
+      background-color: #081317 !important;
+      border-color: #86D3E8 !important;
+      box-shadow: 0 0 0 1px rgba(134, 211, 232, 0.35) !important;
+      outline: none !important;
+    }
+    select.field {
+      padding-top: 0 !important; padding-bottom: 0 !important; padding-right: 28px !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2393AAB1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+      background-position: right 9px center !important;
+      background-repeat: no-repeat !important;
+      background-size: 12px 12px !important;
+    }
+    textarea.field { height: auto; padding: 8px 11px; }
+    .field:disabled { opacity: .45; cursor: not-allowed; }
+    .field::placeholder { color: #6f878f; }
+
+    .chat-composer {
+      background: #0B171C;
+      border: 1px solid #25414B;
+      border-radius: 8px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .chat-composer:focus-within {
+      border-color: #86D3E8;
+      box-shadow: 0 0 0 1px rgba(134, 211, 232, 0.35);
+    }
+    #chatInput {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      outline: none !important;
+      color: #E7F0F2 !important;
+      font: 400 13.5px/1.35 'Hanken Grotesk', sans-serif;
+    }
+    #chatInput::placeholder { color: #6f878f; }
+    #chatInput:disabled { opacity: .5; cursor: not-allowed; }
+
+    .chip-btn {
+      padding: 4px 10px; border-radius: 6px; border: 1px solid #25414B;
+      background: #0B171C; color: #B4C7CE; font: 500 12px/16px 'Hanken Grotesk', sans-serif;
+      cursor: pointer; transition: background-color .15s, border-color .15s, color .15s;
+    }
+    .chip-btn:hover:not(:disabled) { color: #E7F0F2; border-color: #86D3E8; background: #132A33; }
+    .chip-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .chip-btn.warn { border-color: rgba(240,178,82,.55); background: rgba(68,43,0,.45); color: #FFDDB1; }
+    .chip-btn.warn:hover:not(:disabled) { background: #F0B252; border-color: #F0B252; color: #291800; }
+
+    .analyst-circle {
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .55), 0 0 0 1px rgba(134, 211, 232, .35);
+      transition: transform .15s ease, background-color .15s ease;
+    }
+    #openAnalystBtn:hover .analyst-circle { transform: translateY(-2px); background-color: #ACEDFF; }
+    #openAnalystBtn:hover .analyst-label { border-color: #86D3E8; color: #E7F0F2; }
+
+    .zone { cursor: pointer; outline: none; }
+    .zone rect { transition: stroke .2s, fill .2s; }
+    .zone:hover rect, .zone:focus-visible rect { stroke: #86D3E8; }
+    #droneMarker { transition: transform 4.8s cubic-bezier(.4, 0, .2, 1), opacity .45s; opacity: 0; }
+    .animate-radar { transform-box: fill-box; transform-origin: center; animation: radar-pulse 2.2s ease-out infinite; }
+
+    .frame-row { border-left: 2px solid transparent; transition: background-color .15s; }
+    .frame-row:hover { background: rgba(27,54,65,.4); }
+    .frame-row.sev-Critical { border-left-color: #FF6B5E; }
+    .frame-row.sev-Warning { border-left-color: #F0B252; }
+    .frame-row.sev-Low { border-left-color: #86D3E8; }
+    .frame-row.is-new { animation: row-flash 1.4s ease-out; }
+
+    .alert-card {
+      background: #0B171C;
+      border: 1px solid #25414B;
+      transition: border-color .15s, opacity .15s;
+    }
+    .alert-card.sev-Critical:not(.is-done) { border-color: rgba(255,107,94,.48); box-shadow: inset 3px 0 0 #FF6B5E; }
+    .alert-card.sev-Warning:not(.is-done) { border-color: rgba(240,178,82,.5); box-shadow: inset 3px 0 0 #F0B252; }
+    .alert-card.sev-Low:not(.is-done) { border-color: rgba(134,211,232,.4); box-shadow: inset 3px 0 0 #86D3E8; }
+    .alert-card.is-hitl:not(.is-done) { border-color: #F0B252; background: rgba(68,43,0,.22); box-shadow: inset 3px 0 0 #F0B252; }
+    .alert-card.is-done { opacity: .82; }
+
+    .tool-tag {
+      display: inline-block;
+      padding: 2px 8px; margin: 0 5px 7px 0;
+      border: 1px solid #25414B; border-radius: 4px;
+      font: 500 11px/1.25 'JetBrains Mono', monospace;
+      color: #86D3E8; background: #112229;
+    }
+
+    .md { font-size: 13.5px; line-height: 1.56; color: #DCE8EC; }
+    .md > *:first-child { margin-top: 0; }
+    .md > *:last-child { margin-bottom: 0; }
+    .md p { margin: .4rem 0; }
+    .md h1, .md h2, .md h3 { font-weight: 600; color: #F1F7F9; margin: .55rem 0 .25rem; font-size: 14px; }
+    .md ul { list-style: disc; padding-left: 1.25rem; margin: .4rem 0; }
+    .md ol { list-style: decimal; padding-left: 1.25rem; margin: .4rem 0; }
+    .md li { margin: .3rem 0; }
+    .md li::marker { color: #86D3E8; }
+    .md strong { color: #F1F7F9; font-weight: 600; }
+    .md code { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #D8F6FF; background: #142B34; padding: 1.5px 5px; border-radius: 4px; }
+    .dots i { display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-radius: 2px; background: #86D3E8; animation: status-pulse 1.2s infinite; }
+    .dots i:nth-child(2) { animation-delay: .15s; }
+    .dots i:nth-child(3) { animation-delay: .3s; }
+
+    dialog::backdrop { background: rgba(7,15,18,.72); backdrop-filter: blur(2px); }
+    #searchDrawer[open], #historyDrawer[open], #analystDrawer[open] { animation: drawer-in .2s cubic-bezier(.2,0,0,1); }
+    #testFrameDialog[open] { animation: fade-up .18s cubic-bezier(.2,0,0,1); }
+    @keyframes drawer-in { from { transform: translateX(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes row-flash { from { background: rgba(134,211,232,.16); } to { background: transparent; } }
+    @keyframes radar-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.75); opacity: 0; } }
+    @keyframes status-pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+    @keyframes fade-up { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+    .animate-status-dot { animation: status-pulse 1.6s ease-in-out infinite; }
+    .animate-fade-up { animation: fade-up .2s cubic-bezier(.2,0,0,1) both; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+    @media (max-height: 760px) {
+      #topbar { height: 44px; }
+      .map-card { min-height: 310px; }
+      #telemetry { padding-top: 7px; padding-bottom: 7px; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body flex flex-col antialiased selection:bg-primary selection:text-on-primary">
+
+  <header id="topbar" class="h-12 shrink-0 px-page-margin border-b border-outline/70 bg-surface flex items-center justify-between gap-4">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <svg class="w-5 h-5 shrink-0 text-primary" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="13" cy="13" r="10" stroke-opacity="0.35"></circle>
+        <path d="M13 3a10 10 0 0 1 10 10" stroke-linecap="round"></path>
+        <circle cx="13" cy="13" r="3" fill="currentColor" stroke="none"></circle>
+      </svg>
+      <span class="font-title text-title-lg tracking-tight">VigilCortex</span>
+      <span class="text-label-md text-on-surface-variant border-l border-outline pl-2.5 hidden sm:inline">Drone Security Ops</span>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="openHistoryBtn" type="button" class="inline-flex items-center gap-2 h-8 px-3 rounded bg-surface-container border border-outline hover:border-primary/70 text-label-md text-on-surface transition-colors cursor-pointer" title="View saved patrols and past incident reports">
+        <svg class="w-3.5 h-3.5 text-primary" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.3"/></svg>
+        <span>History</span>
+        <span id="historyCount" class="px-1.5 py-0.5 rounded-sm bg-surface-container-high font-mono text-[11px] text-primary tabular-nums leading-none">0</span>
+      </button>
+      <div id="statusPill" role="status" aria-live="polite" class="inline-flex items-center gap-2 h-8 px-3 rounded bg-surface-container border border-outline text-label-md shrink-0">
+        <span id="statusDot" class="w-2 h-2 rounded-sm bg-success"></span>
+        <span id="statusText" class="tabular-nums font-medium">Ready</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 min-h-0 px-page-margin py-3 grid grid-cols-12 gap-3 grid-rows-[minmax(0,1fr)]">
+
+    <!-- LEFT COLUMN: Drone Locator + Telemetry & Frames Panel -->
+    <section class="col-span-7 min-h-0 flex flex-col gap-3 overflow-hidden">
+
+      <div class="map-card flex-none basis-[57%] min-h-0 relative border border-outline rounded-lg overflow-hidden flex flex-col">
+        <div class="shrink-0 relative z-10 flex items-center gap-2 px-3.5 pt-2.5 pb-1">
+          <label class="sr-only" for="scenarioSelect">Scenario</label>
+          <select id="scenarioSelect" class="field !w-auto min-w-[170px] max-w-[240px] cursor-pointer" title="Select a drone patrol scenario"></select>
+          <button id="runPatrolBtn" type="button" class="btn btn-pri">
+            <span id="runPatrolLabel">Run patrol</span>
+          </button>
+          <button id="addFrameBtn" type="button" class="btn">Add test frame</button>
+          <button id="resetBtn" type="button" class="btn btn-ghost ml-auto !text-on-surface-variant hover:!text-on-surface" title="Clear the screen and start a fresh patrol">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1"/><path d="M2.5 2.5v3h3"/></svg>
+            New test
+          </button>
+        </div>
+
+        <div class="flex-1 min-h-0 w-full px-3 py-1 flex items-center justify-center">
+          <svg id="tacticalMap" viewBox="0 0 640 282" preserveAspectRatio="xMidYMid meet" class="w-full h-full select-none" role="group" aria-label="Site plan with four patrol zones. Select a zone to search its frames.">
+            <path d="M 255 268 H 24 Q 14 268 14 258 V 22 Q 14 12 24 12 H 616 Q 626 12 626 22 V 258 Q 626 268 616 268 H 385" fill="none" stroke="#93AAB1" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="6 5"></path>
+            <circle cx="255" cy="268" r="4" fill="#93AAB1"></circle>
+            <circle cx="385" cy="268" r="4" fill="#93AAB1"></circle>
+            <text x="320" y="272" text-anchor="middle" fill="#93AAB1" font-family="JetBrains Mono, monospace" font-size="10.5" letter-spacing="1.2">GATE GAP</text>
+            <g id="mapZones"></g>
+            <polyline id="droneTrail" fill="none" stroke="#86D3E8" stroke-opacity="0.52" stroke-width="1.6" stroke-dasharray="4 4" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            <g id="droneMarker" class="pointer-events-none">
+              <circle r="22" fill="rgba(134,211,232,0.12)" stroke="#86D3E8" stroke-opacity="0.55" stroke-width="1.3" class="animate-radar"></circle>
+              <circle r="10.5" fill="none" stroke="#86D3E8" stroke-opacity="0.45" stroke-width="1.1"></circle>
+              <path d="M -8 0 H -3.5 M 3.5 0 H 8 M 0 -8 V -3.5 M 0 3.5 V 8" stroke="#86D3E8" stroke-width="1.8" stroke-linecap="round"></path>
+              <circle r="3.2" fill="#86D3E8"></circle>
+            </g>
+          </svg>
+        </div>
+
+        <div id="telemetry" class="shrink-0 px-4 py-2.5 bg-surface/90 border-t border-outline/80 grid grid-cols-5 items-center gap-3">
+          <div class="flex flex-col min-w-0">
+            <span class="text-label-md text-on-surface-variant whitespace-nowrap">Drone zone</span>
+            <span id="telZone" class="font-title text-[15px] font-semibold truncate">—</span>
+          </div>
+          <div class="flex flex-col border-l border-outline/70 pl-3.5">
+            <span class="text-label-md text-on-surface-variant whitespace-nowrap">Altitude</span>
+            <span id="telAlt" class="font-mono text-mono-md tabular-nums whitespace-nowrap">—</span>
+          </div>
+          <div class="flex flex-col border-l border-outline/70 pl-3.5">
+            <span class="text-label-md text-on-surface-variant whitespace-nowrap">Battery</span>
+            <div class="flex items-center gap-2">
+              <span id="telBattery" class="font-mono text-mono-md tabular-nums whitespace-nowrap">—</span>
+              <div class="w-14 h-2 rounded-sm bg-surface-container-high overflow-hidden" aria-hidden="true">
+                <div id="telBatteryBar" class="h-full rounded-sm bg-success transition-all duration-500" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-col border-l border-outline/70 pl-3.5">
+            <span class="text-label-md text-on-surface-variant whitespace-nowrap">Frames analyzed</span>
+            <span id="telFrames" class="font-mono text-mono-md tabular-nums whitespace-nowrap">0</span>
+          </div>
+          <div class="flex flex-col border-l border-outline/70 pl-3.5">
+            <span class="text-label-md text-on-surface-variant whitespace-nowrap">Open alerts</span>
+            <span id="telAlerts" class="font-mono text-mono-md tabular-nums whitespace-nowrap">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel flex-1 min-h-0 px-4 py-2.5 flex flex-col gap-2">
+        <div class="shrink-0 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h2 class="font-title text-title-md whitespace-nowrap">Frames</h2>
+            <span id="framesCountHint" class="font-mono text-label-sm text-on-surface-variant tabular-nums"></span>
+          </div>
+          <button id="openSearchDrawerBtn" type="button" class="btn btn-sm">
+            <svg class="w-3.5 h-3.5 text-on-surface-variant" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg>
+            Search frames
+          </button>
+        </div>
+        <div id="liveTickerItems" class="flex-1 min-h-0 overflow-y-auto thin-scroll flex flex-col pr-1"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Patrol Summary + Unified Alerts & HITL Channel -->
+    <aside class="col-span-5 min-h-0 flex flex-col gap-3 overflow-hidden">
+
+      <section id="summarySection" data-tone="idle" class="brief-card shrink-0 px-4 py-3 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="briefTag" class="px-2 py-0.5 rounded-sm bg-surface-container-high text-on-surface-variant font-mono text-[11px] font-semibold tracking-wide uppercase">
+            Patrol Summary
+          </span>
+          <span id="originDockTag" class="font-mono text-[11px] text-on-surface-variant"></span>
+        </div>
+        <p id="summaryText" aria-live="polite" class="text-body-md text-on-surface/95 leading-relaxed"></p>
+      </section>
+
+      <section class="panel flex-1 min-h-0 flex flex-col overflow-hidden" aria-label="Security alerts and HITL requests">
+        <header class="shrink-0 px-4 py-2.5 flex items-center justify-between gap-2 border-b border-outline/60">
+          <h2 class="font-title text-title-md">Alerts</h2>
+          <span id="alertsHeaderBadge" class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-high text-on-surface-variant font-mono text-label-sm tabular-nums">None</span>
+        </header>
+        <div id="alertsContainer" class="flex-1 min-h-0 overflow-y-auto thin-scroll px-3.5 pt-3 pb-24 flex flex-col gap-2.5"></div>
+      </section>
+    </aside>
+  </main>
+
+  <button id="openAnalystBtn" type="button" aria-label="Open Ask the analyst"
+    class="fixed bottom-4 right-5 z-30 flex flex-col items-center gap-1.5 bg-transparent border-0 p-0 cursor-pointer group">
+    <span class="analyst-label px-2.5 py-1 rounded bg-surface-container border border-outline text-label-md font-semibold text-on-surface shadow-lg whitespace-nowrap transition-colors">
+      Ask the analyst
+    </span>
+    <span class="analyst-circle relative w-[52px] h-[52px] rounded-full bg-primary text-on-primary flex items-center justify-center">
+      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+        <circle cx="12" cy="11.5" r="1.4" fill="currentColor" stroke="none"/>
+        <circle cx="8.5" cy="11.5" r="1.1" fill="currentColor" stroke="none"/>
+        <circle cx="15.5" cy="11.5" r="1.1" fill="currentColor" stroke="none"/>
+      </svg>
+    </span>
+  </button>
+
+  <dialog id="analystDrawer" aria-labelledby="analystTitle" class="m-0 ml-auto h-full max-h-none w-[min(680px,94vw)] max-w-2xl bg-surface-container border-l border-outline text-on-surface p-0">
+    <div class="h-full flex flex-col">
+      <header class="shrink-0 px-5 py-3.5 flex items-center justify-between gap-3 border-b border-outline bg-surface/60">
+        <h2 id="analystTitle" class="font-title text-title-lg truncate">Ask the analyst</h2>
+        <div class="flex items-center gap-2 shrink-0">
+          <label for="modelSelect" class="sr-only">Model</label>
+          <select id="modelSelect" class="field !h-8 !w-auto min-w-[155px] max-w-[205px] !text-[12.5px] cursor-pointer"></select>
+          <button id="closeAnalystBtn" type="button" aria-label="Close analyst sidebar" class="btn btn-sm">Close</button>
+        </div>
+      </header>
+
+      <div id="chatLog" class="flex-1 min-h-0 overflow-y-auto thin-scroll px-5 pt-3.5 pb-5 flex flex-col gap-3" aria-live="polite"></div>
+
+      <footer class="shrink-0 px-5 py-3.5 border-t border-outline bg-surface/70 flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="chip-btn" data-prompt="What objects were detected in this patrol?">What was detected?</button>
+          <button type="button" class="chip-btn" data-prompt="List all open alerts and recommended actions. Ignore alerts that were already handled.">List alerts and actions</button>
+          <button type="button" class="chip-btn warn" id="dispatchChip">Dispatch a guard</button>
+        </div>
+        <form id="chatForm" class="chat-composer flex items-center gap-2 pl-3.5 pr-1.5 py-1.5">
+          <input id="chatInput" type="text" autocomplete="off" aria-label="Ask the analyst" class="flex-1 min-w-0 h-8 p-0">
+          <button id="sendBtn" type="submit" aria-label="Send message" class="btn btn-pri !h-8 !px-3 shrink-0">Send</button>
+        </form>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="historyDrawer" aria-labelledby="historyTitle" class="m-0 ml-auto h-full max-h-none w-[min(680px,94vw)] max-w-2xl bg-surface-container border-l border-outline text-on-surface p-0">
+    <div class="h-full flex flex-col">
+      <header class="shrink-0 flex items-center justify-between gap-4 px-5 py-4 border-b border-outline">
+        <div>
+          <h2 id="historyTitle" class="font-title text-title-lg">Patrol history</h2>
+          <p id="historyMeta" class="text-body-sm text-on-surface-variant mt-0.5">Select any saved run to inspect its frames, alerts, and timestamps.</p>
+        </div>
+        <button id="closeHistoryBtn" type="button" class="btn">Close</button>
+      </header>
+      <div class="shrink-0 px-5 py-2.5 border-b border-outline bg-surface flex items-center justify-between gap-3">
+        <span id="historySummaryCount" class="text-label-md text-on-surface-variant">Loading saved patrols…</span>
+        <button id="clearAllHistoryBtn" type="button" class="btn btn-danger btn-sm">Clear all history</button>
+      </div>
+      <div id="historyList" class="flex-1 overflow-y-auto thin-scroll p-5 flex flex-col gap-2.5"></div>
+    </div>
+  </dialog>
+
+  <dialog id="searchDrawer" aria-labelledby="searchTitle" class="m-0 ml-auto h-full max-h-none w-[min(680px,94vw)] max-w-2xl bg-surface-container border-l border-outline text-on-surface p-0">
+    <div class="h-full flex flex-col">
+      <header class="shrink-0 flex items-center justify-between gap-4 px-5 py-4 border-b border-outline">
+        <div>
+          <h2 id="searchTitle" class="font-title text-title-lg">Search frames</h2>
+          <p id="searchMeta" class="text-body-sm text-on-surface-variant mt-0.5">Search by description or filter by zone, time window, and object.</p>
+        </div>
+        <button id="closeDrawerBtn" type="button" class="btn">Close</button>
+      </header>
+      <form id="drawerForm" class="shrink-0 p-5 border-b border-outline bg-surface flex flex-col gap-3">
+        <div class="relative flex items-center">
+          <svg class="absolute left-3 w-4 h-4 text-on-surface-variant pointer-events-none" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg>
+          <input id="drawerQuery" type="search" placeholder="Search descriptions, e.g. someone forcing a lock" aria-label="Search in plain words" class="field !h-9 !pl-9">
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <select id="drawerZone" aria-label="Zone" class="field !h-9"></select>
+          <select id="drawerTime" aria-label="Time window" class="field !h-9">
+            <option value="">Any time</option>
+            <option value="night">Night (00:00–05:00)</option>
+            <option value="day">Day (06:00–18:00)</option>
+          </select>
+          <input id="drawerObject" type="text" placeholder="Object, e.g. truck" aria-label="Object" class="field !h-9">
+        </div>
+        <p id="queryHint" class="hidden text-label-md text-warning">Text search queries across all zones, times, and objects; dropdown filters are paused.</p>
+        <div class="flex items-center justify-between gap-3">
+          <label class="inline-flex items-center gap-2 text-label-md text-on-surface-variant cursor-pointer">
+            <input id="drawerScope" type="checkbox" checked class="rounded-sm bg-surface-container border-outline text-primary focus:ring-primary">
+            Only this patrol
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" id="drawerResetBtn" class="btn btn-ghost btn-sm">Clear</button>
+            <button type="submit" class="btn btn-pri btn-sm">Search</button>
+          </div>
+        </div>
+      </form>
+      <div id="drawerResults" class="flex-1 overflow-y-auto thin-scroll p-5 flex flex-col gap-2.5"></div>
+    </div>
+  </dialog>
+
+  <dialog id="testFrameDialog" aria-labelledby="tfTitle" class="w-full max-w-md rounded-lg bg-surface-container border border-outline text-on-surface p-0 m-auto">
+    <div class="p-5 flex flex-col gap-4">
+      <header class="flex items-start justify-between gap-4">
+        <div>
+          <h2 id="tfTitle" class="font-title text-title-lg">Add test frame</h2>
+          <p class="text-body-sm text-on-surface-variant mt-0.5">Inject a text frame or upload a drone image for analysis.</p>
+        </div>
+        <button id="closeTfBtn" type="button" aria-label="Close" class="btn btn-sm">Close</button>
+      </header>
+      <div class="grid grid-cols-2 gap-1 p-1 rounded bg-surface border border-outline" role="tablist" aria-label="Frame input">
+        <button id="modeTextBtn" type="button" role="tab" aria-selected="true" class="h-8 rounded-sm text-label-md font-semibold">Text frame</button>
+        <button id="modeImageBtn" type="button" role="tab" aria-selected="false" class="h-8 rounded-sm text-label-md font-semibold">Upload image</button>
+      </div>
+      <form id="tfForm" class="flex flex-col gap-3">
+        <div class="grid grid-cols-2 gap-3">
+          <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface-variant">Zone</span><select id="tfZone" class="field !h-9"></select></label>
+          <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface-variant">Time</span>
+            <select id="tfWhen" class="field !h-9">
+              <option value="night">Night (00:15)</option>
+              <option value="day">Daytime (12:00)</option>
+              <option value="now">Current UTC</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface-variant">Altitude (m)</span><input id="tfAlt" type="number" step="0.5" value="120" class="field !h-9"></label>
+          <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface-variant">Battery (%)</span><input id="tfBat" type="number" min="0" max="100" value="80" class="field !h-9"></label>
+        </div>
+        <div id="tfTextFields" class="flex flex-col gap-3">
+          <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface-variant">Frame description</span><textarea id="tfDesc" rows="3" class="field" placeholder="A person is climbing over the main gate fence."></textarea></label>
+          <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface-variant">Detected objects <span class="opacity-70">(comma-separated)</span></span><input id="tfObjs" type="text" class="field !h-9" placeholder="person, truck"></label>
+        </div>
+        <div id="tfImageFields" class="hidden flex-col gap-1">
+          <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface-variant">Image file (.jpg or .png)</span><input id="tfFile" type="file" accept="image/*" multiple class="field !h-auto !p-2 text-on-surface-variant file:mr-3 file:py-1 file:px-3 file:rounded-sm file:border-0 file:bg-surface-container-high file:text-on-surface file:text-label-md"></label>
+        </div>
+        <p id="tfErr" class="hidden text-body-sm text-error"></p>
+        <button id="tfSubmit" type="submit" class="btn btn-pri !h-9">Analyze and index frame</button>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toastRegion" role="status" aria-live="polite" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hum = s => {
+  s = String(s || '').replace(/^scenario_/, '').replace(/_/g, ' ').trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+const titleZone = s => hum(s).replace(/\b\w/g, c => c.toUpperCase());
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const utc = t => { try { return new Date(t).toISOString().slice(11, 19); } catch { return ''; } };
+const fmtDateTime = t => {
+  try {
+    return new Date(t).toLocaleString(undefined, { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch { return '—'; }
+};
+const sevOf = s => /crit|high/i.test(s) ? 'Critical' : /low|info/i.test(s) ? 'Low' : 'Warning';
+const SEV_RANK = { Critical: 0, Warning: 1, Low: 2 };
+const SEV_BADGE = { Critical: 'bg-error text-on-error', Warning: 'bg-warning text-on-warning', Low: 'bg-primary-container text-on-primary-container' };
+
+const COMMAND_LABELS = {
+  SET_ALTITUDE_120M: 'Auto-command: Climb & maintain 120m standard altitude',
+  EMERGENCY_LAND_ORIGIN: 'Auto-command: Emergency landing at source dock',
+  RETURN_TO_ORIGIN_CHARGE: 'Operator command: Landed at source dock for charging',
+  CONTINUE_PATROL_UNTIL_5PCT: 'Operator command: Continuing patrol (auto-land armed at 5%)',
+};
+
+const ZONES = {
+  north_perimeter:      { x: 32,  y: 26,  w: 576, h: 60 },
+  parking_bay:          { x: 32,  y: 98,  w: 280, h: 94 },
+  restricted_warehouse: { x: 328, y: 98,  w: 280, h: 94 },
+  main_gate:            { x: 32,  y: 204, w: 576, h: 52 },
+};
+
+const SUMMARY_IDLE = 'Select an operational patrol mode and click Run patrol, or open a saved run from History.';
+const CHAT_READY = 'Query indexed frames, review alerts, or request a guard dispatch (approval prompts appear in the Alerts panel).';
+const CHAT_INTRO = 'Run a patrol or load a past run from History to query frames, alerts, or dispatch actions.';
+
+const S = {
+  sid: '', tid: '', phase: 'idle', hasRun: false,
+  originZone: '', frames: [], alerts: [], agentHitls: [],
+  zone: null, inTransit: false, alt: null, trail: [],
+  busy: false, pending: false, summary: SUMMARY_IDLE,
+  patrolAbort: null, chatAbort: null, tfMode: 'text',
+};
+const openAlerts = () => S.alerts.filter(a => !a.done);
+const pendingAgentHitls = () => S.agentHitls.filter(h => !h.resolved);
+const openN = () => openAlerts().length + pendingAgentHitls().length;
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(t);
+      reject(new DOMException('Aborted', 'AbortError'));
+    }, { once: true });
+  });
+}
+
+function toast(msg, kind) {
+  const el = document.createElement('div');
+  el.className = 'pointer-events-auto px-4 py-2 rounded border text-body-sm shadow-lg animate-fade-up ' +
+    (kind === 'err' ? 'bg-error-container border-error text-on-error-container' : 'bg-surface-container-high border-outline text-on-surface');
+  el.textContent = msg;
+  $('toastRegion').appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+let batShown = null, batTarget = null, batTimer = null, altTimer = null;
+
+function stopAltAnim() {
+  if (altTimer) { clearInterval(altTimer); altTimer = null; }
+}
+
+function animateAltitude(targetAlt, durationMs, signal) {
+  stopAltAnim();
+  if (targetAlt == null || isNaN(targetAlt)) return;
+  const startAlt = S.alt == null ? 0 : Number(S.alt);
+  const endAlt = Number(targetAlt);
+  const steps = Math.max(8, Math.round(durationMs / 100));
+  const useDecimal = Math.abs(endAlt - Math.round(endAlt)) > 0.05;
+  let step = 0;
+  altTimer = setInterval(() => {
+    if (signal?.aborted) { stopAltAnim(); return; }
+    step++;
+    const t = Math.min(1, step / steps);
+    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const val = startAlt + (endAlt - startAlt) * eased;
+    S.alt = useDecimal ? Number(val.toFixed(1)) : Math.round(val);
+    renderTelemetry();
+    if (step >= steps) {
+      S.alt = endAlt;
+      renderTelemetry();
+      stopAltAnim();
+    }
+  }, durationMs / steps);
+}
+
+function paintBattery() {
+  const v = batShown;
+  $('telBattery').textContent = v == null ? '—' : v + '%';
+  const bar = $('telBatteryBar');
+  bar.style.width = (v == null ? 0 : v) + '%';
+  bar.className = 'h-full rounded-sm transition-all duration-500 ' + (v == null ? 'bg-success' : v <= 5 ? 'bg-error' : v <= 20 ? 'bg-warning' : 'bg-success');
+}
+
+function setBattery(reported, instant, durationMs = 4800) {
+  if (reported == null || isNaN(reported)) return;
+  const v = clamp(Math.round(reported), 0, 100);
+  if (batShown == null || instant) {
+    clearInterval(batTimer); batTimer = null;
+    batShown = batTarget = v; paintBattery(); return;
+  }
+  batTarget = Math.min(v, batShown);
+  const diff = batShown - batTarget;
+  if (diff <= 0) return;
+  clearInterval(batTimer);
+  const intervalMs = clamp(Math.round(durationMs / diff), 90, 450);
+  batTimer = setInterval(() => {
+    if (batShown > batTarget) { batShown--; paintBattery(); }
+    if (batShown <= batTarget) { clearInterval(batTimer); batTimer = null; }
+  }, intervalMs);
+}
+
+function resetBattery() {
+  clearInterval(batTimer); batTimer = null;
+  batShown = batTarget = null; paintBattery();
+}
+
+function renderTop() {
+  const ph = S.phase, n = openN(), dot = $('statusDot'), tx = $('statusText');
+  const brief = $('summarySection'), tag = $('briefTag');
+  dot.className = 'w-2 h-2 rounded-sm';
+
+  $('originDockTag').textContent = S.originZone ? `Source: ${titleZone(S.originZone)}` : '';
+
+  if (ph === 'run') {
+    dot.classList.add('bg-primary', 'animate-status-dot');
+    tx.textContent = 'Patrolling';
+    brief.dataset.tone = 'run';
+    tag.className = 'px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container font-mono text-[11px] font-semibold tracking-wide uppercase';
+    tag.textContent = 'Live Patrol';
+  } else if (ph === 'err') {
+    dot.classList.add('bg-error');
+    tx.textContent = 'Error';
+    brief.dataset.tone = 'alert';
+    tag.className = 'px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-mono text-[11px] font-semibold tracking-wide uppercase';
+    tag.textContent = 'Error';
+  } else if (!S.hasRun) {
+    dot.classList.add('bg-success');
+    tx.textContent = 'Ready';
+    brief.dataset.tone = 'idle';
+    tag.className = 'px-2 py-0.5 rounded-sm bg-surface-container-high text-on-surface-variant font-mono text-[11px] font-semibold tracking-wide uppercase';
+    tag.textContent = 'Patrol Summary';
+  } else if (n) {
+    dot.classList.add('bg-error', 'animate-status-dot');
+    tx.textContent = `${n} open alert${n > 1 ? 's' : ''}`;
+    brief.dataset.tone = 'alert';
+    tag.className = 'px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-mono text-[11px] font-semibold tracking-wide uppercase';
+    tag.textContent = 'Action Needed';
+  } else {
+    dot.classList.add('bg-success');
+    tx.textContent = 'Patrol complete';
+    brief.dataset.tone = 'ok';
+    tag.className = 'px-2 py-0.5 rounded-sm bg-success-container text-on-success-container font-mono text-[11px] font-semibold tracking-wide uppercase';
+    tag.textContent = 'Patrol Summary';
+  }
+
+  const run = $('runPatrolBtn');
+  run.disabled = ph === 'run';
+  $('runPatrolLabel').textContent = ph === 'run' ? 'Patrolling…' : 'Run patrol';
+  $('addFrameBtn').disabled = ph === 'run';
+  $('summaryText').textContent = S.summary;
+}
+function settle() { S.phase = 'idle'; renderTop(); }
+
+function buildMap() {
+  const zoneOpts = Object.keys(ZONES).map(k => `<option value="${k}">${titleZone(k)}</option>`).join('');
+  $('tfZone').innerHTML = zoneOpts;
+  $('tfZone').value = 'restricted_warehouse';
+  $('drawerZone').innerHTML = '<option value="">All zones</option>' + zoneOpts;
+}
+
+function renderMap() {
+  const st = {};
+  Object.keys(ZONES).forEach(k => st[k] = { f: 0, a: 0, sev: '' });
+  S.frames.forEach(f => { if (st[f.z]) st[f.z].f++; });
+  openAlerts().forEach(a => {
+    const z = st[a.zone]; if (!z) return; z.a++;
+    const sv = sevOf(a.severity);
+    if (!z.sev || SEV_RANK[sv] < SEV_RANK[z.sev]) z.sev = sv;
+  });
+
+  $('mapZones').innerHTML = Object.entries(ZONES).map(([k, z]) => {
+    const s = st[k], cur = S.zone === k;
+    let fill = 'rgba(27,54,65,0.44)', stroke = '#25414B', badge = '#F0B252', badgeTx = '#291800';
+    if (s.sev === 'Critical') { fill = 'rgba(255,107,94,0.14)'; stroke = '#FF6B5E'; badge = '#FF6B5E'; badgeTx = '#2A0A07'; }
+    else if (s.sev === 'Warning') { fill = 'rgba(240,178,82,0.13)'; stroke = '#F0B252'; }
+    else if (s.sev === 'Low') { fill = 'rgba(134,211,232,0.10)'; stroke = '#86D3E8'; badge = '#86D3E8'; badgeTx = '#06222B'; }
+    else if (cur) { fill = 'rgba(134,211,232,0.11)'; stroke = '#86D3E8'; }
+    const count = s.f ? `${s.f} frame${s.f > 1 ? 's' : ''}` : '0 frames';
+    const b = s.a ? `<g transform="translate(${z.x + z.w - 32}, ${z.y + 11})"><rect width="22" height="20" rx="4" fill="${badge}"/><text x="11" y="14" text-anchor="middle" fill="${badgeTx}" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">${s.a}</text></g>` : '';
+    return `<g class="zone" data-zone="${k}" tabindex="0" role="button" aria-label="Search frames in ${titleZone(k)}">
+      <rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${s.sev || cur ? 1.8 : 1.1}"/>
+      <text x="${z.x + 14}" y="${z.y + 24}" fill="#E7F0F2" font-family="Hanken Grotesk, sans-serif" font-size="14" font-weight="600">${titleZone(k)}</text>
+      <text x="${z.x + 14}" y="${z.y + 42}" fill="#93AAB1" font-family="JetBrains Mono, monospace" font-size="11.5">${count}</text>${b}
+    </g>`;
+  }).join('');
+}
+
+function placeDroneAtDock(zone) {
+  const z = ZONES[zone] || ZONES.main_gate;
+  const x = z.x + z.w * 0.5;
+  const y = z.y + z.h * 0.58;
+  const d = $('droneMarker');
+  S.trail = [[x.toFixed(1), y.toFixed(1)]];
+  $('droneTrail').setAttribute('points', S.trail.join(' '));
+  d.style.transition = 'none';
+  d.dataset.placed = '1';
+  d.style.transform = `translate(${x}px, ${y}px)`;
+  d.style.opacity = 1;
+  d.getBoundingClientRect();
+  d.style.transition = '';
+}
+
+function moveDrone(zone, fid, instant) {
+  const z = ZONES[zone]; if (!z) return;
+  const j = Math.imul((fid | 0) + 1, 2654435761) >>> 0, d = $('droneMarker');
+  const x = z.x + 44 + ((j % 1000) / 1000) * (z.w - 88);
+  const y = z.y + z.h * 0.56 + (((j >>> 10) % 1000) / 1000) * (z.h * 0.24);
+  S.trail.push([x.toFixed(1), y.toFixed(1)]);
+  if (S.trail.length > 20) S.trail.shift();
+  $('droneTrail').setAttribute('points', S.trail.join(' '));
+  if (!d.dataset.placed || instant) { d.style.transition = 'none'; d.dataset.placed = '1'; }
+  d.style.transform = `translate(${x}px, ${y}px)`;
+  d.style.opacity = 1;
+  d.getBoundingClientRect();
+  d.style.transition = '';
+}
+
+function renderTelemetry() {
+  $('telZone').textContent = S.zone ? (S.inTransit ? `→ ${titleZone(S.zone)}` : titleZone(S.zone)) : '—';
+  $('telAlt').textContent = S.alt == null ? '—' : `${S.alt} m`;
+  $('telFrames').textContent = S.frames.length;
+  const n = openN(), a = $('telAlerts');
+  a.textContent = n;
+  a.className = 'font-mono text-mono-md tabular-nums whitespace-nowrap ' + (n ? 'text-error' : '');
+}
+
+function frameRow(f) {
+  const chips = (f.o || []).slice(0, 3).map(o => `<span class="px-2 py-0.5 rounded-sm bg-surface-container-high border border-outline/80 text-primary font-mono text-[11px]">${esc(o)}</span>`).join('');
+  const sv = f.sev ? `<span class="px-2 py-0.5 rounded-sm ${SEV_BADGE[f.sev]} font-mono text-[11px] font-semibold uppercase">${f.sev}</span>` : '';
+  return `<div class="frame-row shrink-0 grid grid-cols-[74px_150px_minmax(0,1fr)_auto] items-center gap-3 py-2 pl-2.5 pr-1 border-t border-outline/50 first:border-t-0 ${f.sev ? 'sev-' + f.sev : ''} ${f.n ? 'is-new' : ''}">
+    <div class="flex flex-col leading-tight">
+      <span class="font-mono text-mono-sm tabular-nums whitespace-nowrap text-on-surface">${f.t ? utc(f.t) : '—'}</span>
+      <span class="font-mono text-label-sm text-on-surface-variant whitespace-nowrap">${f.id != null ? 'Frame ' + esc(f.id) : ''}</span>
+    </div>
+    <span class="text-body-sm text-primary/90 font-medium truncate">${esc(titleZone(f.z))}</span>
+    <span class="text-body-sm text-on-surface/90 truncate" title="${esc(f.d)}">${esc(f.d)}</span>
+    <div class="flex items-center gap-1.5 shrink-0">${chips}${sv}</div>
+  </div>`;
+}
+
+function renderFrames() {
+  const list = S.frames.slice(0, 200);
+  $('framesCountHint').textContent = S.frames.length ? `${S.frames.length} indexed` : '';
+  $('liveTickerItems').innerHTML = list.length ? list.map(frameRow).join('') :
+    `<p class="text-body-sm text-on-surface-variant py-4">No frames indexed. Click <b class="text-on-surface">Run patrol</b> or load a past run from <b class="text-on-surface">History</b>.</p>`;
+  S.frames.forEach(f => f.n = 0);
+}
+
+function renderAlerts() {
+  const open = openN(), badge = $('alertsHeaderBadge');
+  if (open) {
+    badge.textContent = `${open} open`;
+    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-mono text-label-sm tabular-nums';
+  } else if (S.alerts.length || S.agentHitls.length) {
+    badge.textContent = 'All handled';
+    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-sm bg-success-container text-on-success-container font-mono text-label-sm';
+  } else {
+    badge.textContent = 'None';
+    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-high text-on-surface-variant font-mono text-label-sm';
+  }
+
+  if (!S.alerts.length && !S.agentHitls.length) {
+    $('alertsContainer').innerHTML = `<p class="text-body-sm text-on-surface-variant py-3">${S.hasRun && S.phase !== 'run' ? 'All clear. No alerts were triggered during this patrol.' : 'No alerts yet. Autonomous commands, HITL prompts, and security alerts will appear here.'}</p>`;
+    return;
+  }
+
+  const agentHtml = S.agentHitls.map(h => {
+    const controls = h.resolved
+      ? `<span class="font-mono text-label-sm ${h.decision === 'yes' ? 'text-success' : 'text-on-surface-variant'}">${h.decision === 'yes' ? 'Approved & executed' : 'Declined by operator'}</span>`
+      : `<div class="flex flex-wrap items-center gap-2 pt-1">
+           <button type="button" class="btn btn-pri btn-sm" data-agent-hitl="yes" data-hitl-id="${esc(h.id)}">Approve</button>
+           <button type="button" class="btn btn-sm" data-agent-hitl="no" data-hitl-id="${esc(h.id)}">Decline</button>
+         </div>`;
+
+    return `<article class="alert-card is-hitl shrink-0 ${h.resolved ? 'is-done' : ''} rounded-md px-3.5 py-2.5 flex flex-col gap-1.5 animate-fade-up">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="font-title text-title-md text-warning">Operator Approval Required (HITL)</h3>
+        <span class="shrink-0 px-2 py-0.5 rounded-sm bg-warning text-on-warning font-mono text-[11px] font-semibold uppercase">HITL</span>
+      </div>
+      <p class="text-body-sm text-on-surface">${esc(h.prompt)}</p>
+      ${h.result ? `<p class="text-body-sm text-success">${esc(h.result)}</p>` : ''}
+      <div class="flex items-center justify-between pt-1.5 mt-0.5 border-t border-outline/60">
+        <span class="font-mono text-mono-sm text-on-surface-variant">Analyst Action Request</span>
+        ${controls}
+      </div>
+    </article>`;
+  }).join('');
+
+  const sorted = [...S.alerts].sort((a, b) => {
+    const aPend = (!a.done && a.action_mode === 'HITL_REQUIRED') ? 0 : 1;
+    const bPend = (!b.done && b.action_mode === 'HITL_REQUIRED') ? 0 : 1;
+    if (aPend !== bPend) return aPend - bPend;
+    return (a.done - b.done) || (SEV_RANK[sevOf(a.severity)] - SEV_RANK[sevOf(b.severity)]);
+  });
+
+  const alertsHtml = sorted.map(a => {
+    const sv = sevOf(a.severity);
+    const mode = a.action_mode || 'ALERT_ONLY';
+    const isHitl = mode === 'HITL_REQUIRED';
+    const isAuto = mode === 'AUTO_COMMAND';
+    const when = a.timestamp ? ` · ${utc(a.timestamp)} UTC` : '';
+    const cmdText = a.system_command ? (COMMAND_LABELS[a.system_command] || a.system_command) : '';
+
+    let modeTag = '';
+    if (isAuto) {
+      modeTag = `<span class="px-2 py-0.5 rounded-sm bg-primary-container border border-primary/50 text-on-primary-container font-mono text-[10.5px] font-semibold uppercase">Auto-Executed</span>`;
+    } else if (isHitl) {
+      modeTag = `<span class="px-2 py-0.5 rounded-sm bg-warning-container border border-warning/60 text-on-warning-container font-mono text-[10.5px] font-semibold uppercase">HITL Decision</span>`;
+    }
+
+    let bodyAction = '';
+    if (isAuto && cmdText) {
+      bodyAction = `<div class="px-2.5 py-1.5 rounded-sm bg-primary-container/55 border border-primary/40 font-mono text-[12px] text-on-primary-container">${esc(cmdText)}</div>`;
+    } else if (isHitl && !a.done && Array.isArray(a.hitl_options) && a.hitl_options.length) {
+      bodyAction = `<div class="flex flex-wrap items-center gap-2 pt-1">
+        ${a.hitl_options.map((opt, idx) =>
+          `<button type="button" class="btn ${idx === 0 ? 'btn-pri' : 'btn-warn'} btn-sm" data-hitl-alert="${esc(a.alert_id)}" data-hitl-decision="${esc(opt.id)}">${esc(opt.label)}</button>`
+        ).join('')}
+      </div>`;
+    } else if (isHitl && a.hitl_decision) {
+      bodyAction = `<div class="px-2.5 py-1.5 rounded-sm bg-success-container/45 border border-success/40 font-mono text-[12px] text-success">${esc(cmdText || a.hitl_decision)}</div>`;
+    } else {
+      bodyAction = `<p class="text-body-sm text-success"><strong class="font-semibold">What to do:</strong> ${esc(a.recommended_action)}</p>`;
+    }
+
+    const rightFooter = a.done
+      ? `<span class="inline-flex items-center gap-1 text-label-md text-success font-medium"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg>Handled</span>`
+      : isHitl
+        ? `<span class="font-mono text-[11px] text-warning">Awaiting choice</span>`
+        : `<button type="button" class="btn btn-sm" data-ack="${esc(a.alert_id)}">Mark as handled</button>`;
+
+    return `<article class="alert-card shrink-0 sev-${sv} ${isHitl ? 'is-hitl' : ''} ${a.done ? 'is-done' : ''} rounded-md px-3.5 py-2.5 flex flex-col gap-1.5 animate-fade-up">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <h3 class="font-title text-title-md text-on-surface truncate">${esc(hum(a.rule_name))}</h3>
+          ${modeTag}
+        </div>
+        <span class="shrink-0 px-2 py-0.5 rounded-sm ${SEV_BADGE[sv]} font-mono text-[11px] font-semibold uppercase">${esc(a.severity)}</span>
+      </div>
+      <p class="text-body-sm text-on-surface/90">${esc(a.reason)}</p>
+      ${bodyAction}
+      <div class="flex items-center justify-between pt-1.5 mt-0.5 border-t border-outline/60">
+        <span class="font-mono text-mono-sm text-on-surface-variant">Frame ${esc(a.frame_id)} · ${esc(titleZone(a.zone))}${when}</span>
+        ${rightFooter}
+      </div>
+    </article>`;
+  }).join('');
+
+  $('alertsContainer').innerHTML = agentHtml + alertsHtml;
+}
+
+async function ack(id, btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/alerts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' });
+    const d = await r.json();
+    if (!d.success) throw new Error('Alert not found');
+    const a = S.alerts.find(x => x.alert_id === id);
+    if (a) a.done = true;
+    renderAll();
+    toast('Alert marked as handled.');
+  } catch (e) {
+    btn.disabled = false;
+    toast('Couldn’t update alert: ' + e.message, 'err');
+  }
+}
+
+async function submitAlertHitl(alertId, decision, btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/alerts/${encodeURIComponent(alertId)}/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.success) throw new Error(d.error || 'Failed to record decision');
+
+    const a = S.alerts.find(x => x.alert_id === alertId);
+    if (a && d.alert) {
+      a.done = true;
+      a.hitl_decision = d.alert.hitl_decision;
+      a.system_command = d.alert.system_command;
+    }
+
+    if (d.drone_action?.stop_patrol) {
+      if (S.patrolAbort) { S.patrolAbort.abort(); S.patrolAbort = null; }
+      stopAltAnim();
+      S.inTransit = false;
+      S.phase = 'idle';
+      S.zone = d.drone_action.zone || S.originZone;
+      S.summary = d.drone_action.message;
+      moveDrone(S.zone, 999);
+      animateAltitude(0, 2400);
+      settle();
+      toast(d.drone_action.message);
+    } else {
+      toast(d.drone_action?.message || 'Operator decision applied.');
+    }
+
+    renderAll();
+  } catch (e) {
+    btn.disabled = false;
+    toast('Couldn’t apply decision: ' + e.message, 'err');
+  }
+}
+
+function renderAll() {
+  renderTop();
+  renderMap();
+  renderTelemetry();
+  renderFrames();
+  renderAlerts();
+  lockChat();
+}
+
+async function readSSEFromResponse(r, cb, signal) {
+  if (!r.ok) throw new Error('Server returned ' + r.status);
+  const rd = r.body.getReader(), dc = new TextDecoder();
+  let buf = '';
+  const handlePart = async p => {
+    if (signal?.aborted) return;
+    const l = p.trim();
+    if (l.startsWith('data: ')) {
+      try {
+        await cb(JSON.parse(l.slice(6)));
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        console.error(e);
+      }
+    }
+  };
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    buf += dc.decode(value, { stream: true });
+    const parts = buf.split('\n\n');
+    buf = parts.pop();
+    for (const p of parts) await handlePart(p);
+  }
+  if (buf.trim()) await handlePart(buf);
+}
+
+async function readSSE(url, body, cb, signal) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  await readSSEFromResponse(r, cb, signal);
+}
+
+function clearSession() {
+  stopAltAnim();
+  S.sid = ''; S.tid = ''; S.originZone = ''; S.frames = []; S.alerts = []; S.agentHitls = [];
+  S.zone = null; S.inTransit = false; S.alt = null; S.trail = []; S.pending = false; S.hasRun = false;
+  const d = $('droneMarker'); d.style.opacity = 0; d.dataset.placed = '';
+  $('droneTrail').removeAttribute('points');
+  resetBattery();
+  resetChat();
+}
+
+async function playPatrolEvent(ev, signal) {
+  if (ev.type === 'session_start') {
+    const prevOrigin = S.originZone;
+    onPatrol(ev);
+    const dockZone = ev.origin_zone || 'main_gate';
+    if (dockZone !== prevOrigin) placeDroneAtDock(dockZone);
+    S.zone = dockZone;
+    S.inTransit = false;
+    S.summary = `Airborne over ${titleZone(dockZone)} — starting multi-zone patrol sweep…`;
+    renderTop();
+    renderMap();
+    renderTelemetry();
+    await sleep(1800, signal);
+  } else if (ev.type === 'frame_processed') {
+    const l = ev.log || {};
+    const t = ev.telemetry || {};
+    const targetZone = t.zone || l.zone;
+    const targetAlt = t.altitude_m != null ? t.altitude_m : 120;
+
+    // 1. Slow flight transit with live altitude & battery telemetry
+    S.zone = targetZone;
+    S.inTransit = true;
+    S.summary = `Flying to ${titleZone(targetZone)} — streaming live flight telemetry…`;
+    moveDrone(targetZone, l.frame_id);
+    animateAltitude(targetAlt, 4600, signal);
+    if (t.battery_pct != null) setBattery(t.battery_pct, false, 5000);
+    renderTop();
+    renderMap();
+    renderTelemetry();
+    await sleep(5000, signal);
+
+    // 2. Arrive, hover, capture optical frames, and analyze
+    S.inTransit = false;
+    S.summary = `Hovering over ${titleZone(targetZone)} — capturing optical frames…`;
+    renderTop();
+    renderTelemetry();
+    await sleep(2200, signal);
+
+    S.summary = `Analyzing ${titleZone(targetZone)} feed — running object detection & security rules…`;
+    renderTop();
+    await sleep(2400, signal);
+
+    // 3. Index frame and dispatch alerts / autonomous commands
+    onPatrol(ev, true);
+    const frameAlerts = Array.isArray(l.alerts) && l.alerts.length ? l.alerts : (l.alert ? [l.alert] : []);
+    const hasHitl = frameAlerts.some(a => a.action_mode === 'HITL_REQUIRED');
+    const hasAlert = frameAlerts.length > 0;
+    const hasAltClimb = frameAlerts.some(a => a.system_command === 'SET_ALTITUDE_120M');
+    const hasEmergencyLand = frameAlerts.some(a => a.system_command === 'EMERGENCY_LAND_ORIGIN');
+
+    if (hasAltClimb) {
+      await sleep(1500, signal);
+      S.summary = `Executing auto-override — climbing back to 120m standard altitude over ${titleZone(targetZone)}…`;
+      renderTop();
+      animateAltitude(120, 2800, signal);
+      await sleep(3200, signal);
+    } else if (hasEmergencyLand) {
+      await sleep(1500, signal);
+      S.summary = `Critical battery — descending to ${titleZone(S.originZone || 'main_gate')} source dock…`;
+      renderTop();
+      animateAltitude(0, 2800, signal);
+      await sleep(3200, signal);
+    } else if (hasHitl) {
+      S.summary = `Operator action required at ${titleZone(targetZone)} — choose an option in the Alerts panel…`;
+      renderTop();
+      await sleep(9500, signal);
+    } else {
+      await sleep(hasAlert ? 4200 : 3200, signal);
+    }
+  } else if (ev.type === 'patrol_complete') {
+    S.summary = 'All perimeter zones swept — generating final patrol report…';
+    renderTop();
+    await sleep(2600, signal);
+    onPatrol(ev);
+  } else {
+    onPatrol(ev);
+  }
+}
+
+async function startPatrol() {
+  if (S.phase === 'run') return;
+  clearSession();
+  S.phase = 'run';
+  const ctl = new AbortController();
+  S.patrolAbort = ctl;
+
+  const fetchPromise = fetch('/api/patrol/stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scenario: $('scenarioSelect').value }),
+    signal: ctl.signal,
+  });
+
+  try {
+    S.originZone = 'main_gate';
+    S.zone = 'main_gate';
+    S.inTransit = false;
+    S.alt = 0;
+    setBattery(100, true);
+    S.summary = 'Pre-flight check — calibrating optical sensor & telemetry link at Main Gate dock…';
+    placeDroneAtDock('main_gate');
+    renderAll();
+    await sleep(2200, ctl.signal);
+
+    S.summary = 'Launching drone — climbing to 120m cruising altitude…';
+    renderTop();
+    animateAltitude(120, 3400, ctl.signal);
+    await sleep(3600, ctl.signal);
+
+    const response = await fetchPromise;
+    await readSSEFromResponse(response, async ev => {
+      await playPatrolEvent(ev, ctl.signal);
+    }, ctl.signal);
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      toast('Patrol stopped: ' + e.message, 'err');
+      S.phase = 'err';
+      S.summary = 'The patrol could not finish. Check that the server is running and try again.';
+    }
+  } finally {
+    stopAltAnim();
+    S.inTransit = false;
+    if (S.patrolAbort === ctl) {
+      S.patrolAbort = null;
+      if (S.phase === 'run') settle();
+      renderAll();
+    }
+  }
+}
+
+function onPatrol(ev, skipMove) {
+  if (ev.type === 'session_start') {
+    if (ev.session_id !== S.sid) { S.sid = ev.session_id; S.tid = ''; }
+    if (ev.origin_zone) S.originZone = ev.origin_zone;
+    const hint = $('chatHint'); if (hint) hint.textContent = CHAT_READY;
+    lockChat();
+  } else if (ev.type === 'frame_processed') {
+    const l = ev.log, t = ev.telemetry || {};
+    const frameAlerts = Array.isArray(l.alerts) && l.alerts.length ? l.alerts : (l.alert ? [l.alert] : []);
+    if (ev.origin_zone && !S.originZone) S.originZone = ev.origin_zone;
+
+    S.hasRun = true;
+    S.zone = t.zone || l.zone;
+    if (t.altitude_m != null) S.alt = t.altitude_m;
+    setBattery(t.battery_pct);
+
+    let topSev = '';
+    frameAlerts.forEach(a => {
+      S.alerts.unshift({ ...a, zone: l.zone, done: Boolean(a.acknowledged) });
+      const sv = sevOf(a.severity);
+      if (!topSev || SEV_RANK[sv] < SEV_RANK[topSev]) topSev = sv;
+      if (a.action_mode === 'AUTO_COMMAND' && a.system_command) {
+        toast(COMMAND_LABELS[a.system_command] || a.system_command);
+      }
+    });
+
+    S.frames.unshift({
+      id: l.frame_id, z: l.zone, t: l.timestamp, d: l.description,
+      o: l.detected_objects || [], sev: topSev, n: 1,
+    });
+    S.summary = `Indexed Frame ${l.frame_id} at ${titleZone(S.zone)}${frameAlerts.length ? ` — ${frameAlerts.length} alert${frameAlerts.length > 1 ? 's' : ''} raised.` : ' — zone clear.'}`;
+    if (!skipMove) moveDrone(S.zone, l.frame_id);
+    renderAll();
+  } else if (ev.type === 'patrol_complete') {
+    S.summary = ev.summary || 'Patrol complete.';
+    S.hasRun = true;
+    settle();
+    renderAll();
+    refreshHistoryCount();
+  } else if (ev.type === 'error') {
+    S.summary = 'Something went wrong: ' + ev.error;
+    S.phase = 'err';
+    renderAll();
+  }
+}
+
+function resetAll() {
+  if (S.patrolAbort) { S.patrolAbort.abort(); S.patrolAbort = null; }
+  if (S.chatAbort) { S.chatAbort.abort(); S.chatAbort = null; }
+  S.busy = false;
+  clearSession();
+  S.phase = 'idle';
+  S.summary = SUMMARY_IDLE;
+  $('searchDrawer').close();
+  $('historyDrawer').close();
+  $('analystDrawer').close();
+  $('testFrameDialog').close();
+  clearSearchFields();
+  $('tfDesc').value = ''; $('tfObjs').value = ''; $('tfFile').value = '';
+  renderAll();
+  toast('Screen cleared. Past patrols remain saved in History.');
+}
+
+async function refreshHistoryCount() {
+  try {
+    const r = await fetch('/api/sessions');
+    if (!r.ok) return;
+    const d = await r.json();
+    $('historyCount').textContent = (d.sessions || []).length;
+  } catch {}
+}
+function resetClearBtn() {
+  const b = $('clearAllHistoryBtn');
+  delete b.dataset.armed;
+  b.textContent = 'Clear all history';
+}
+async function openHistory() {
+  resetClearBtn();
+  $('historyDrawer').showModal();
+  $('historyList').innerHTML = '<p class="text-body-sm text-on-surface-variant py-6 text-center">Loading saved patrols…</p>';
+  try {
+    const r = await fetch('/api/sessions');
+    if (!r.ok) throw new Error('Server returned ' + r.status);
+    const d = await r.json();
+    const list = d.sessions || [];
+    $('historyCount').textContent = list.length;
+    $('historySummaryCount').textContent = list.length ? `${list.length} saved patrol${list.length > 1 ? 's' : ''}` : 'No saved patrols';
+    $('clearAllHistoryBtn').disabled = list.length === 0;
+
+    if (!list.length) {
+      $('historyList').innerHTML = '<p class="text-body-sm text-on-surface-variant py-8 text-center">No patrol reports stored yet. Run a patrol to record it here.</p>';
+      return;
+    }
+
+    $('historyList').innerHTML = list.map(s => {
+      const active = s.session_id === S.sid;
+      const badge = s.critical_count > 0
+        ? `<span class="px-2 py-0.5 rounded-sm bg-error text-on-error font-mono text-[11px] font-semibold uppercase">${s.critical_count} Critical</span>`
+        : s.alert_count > 0
+          ? `<span class="px-2 py-0.5 rounded-sm bg-warning text-on-warning font-mono text-[11px] font-semibold uppercase">${s.alert_count} Alert${s.alert_count > 1 ? 's' : ''}</span>`
+          : `<span class="px-2 py-0.5 rounded-sm bg-success-container text-on-success-container font-mono text-[11px] font-semibold uppercase">All clear</span>`;
+      return `<button type="button" data-session="${esc(s.session_id)}" class="w-full text-left p-4 rounded-md bg-surface border ${active ? 'border-primary ring-1 ring-primary/40' : 'border-outline hover:border-primary/70'} transition-colors flex flex-col gap-1.5 cursor-pointer">
+        <div class="flex items-center justify-between gap-2 w-full">
+          <span class="font-title text-title-md text-on-surface truncate">${esc(hum(s.scenario_name))}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${active ? '<span class="px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container font-mono text-[11px]">Viewing</span>' : ''}
+            ${badge}
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-mono-sm font-mono text-on-surface-variant">
+          <span>${esc(fmtDateTime(s.created_at))}</span>
+          <span>${s.frame_count} frame${s.frame_count === 1 ? '' : 's'}</span>
+        </div>
+        <p class="text-body-sm text-on-surface-variant line-clamp-2">${esc(s.summary || 'No summary recorded.')}</p>
+      </button>`;
+    }).join('');
+  } catch (e) {
+    $('historyList').innerHTML = `<p class="text-body-sm text-error py-6 text-center">Failed to load history: ${esc(e.message)}</p>`;
+  }
+}
+async function inspectSession(targetSid) {
+  if (S.patrolAbort) { S.patrolAbort.abort(); S.patrolAbort = null; }
+  if (S.chatAbort) { S.chatAbort.abort(); S.chatAbort = null; }
+  $('historyDrawer').close();
+
+  try {
+    const r = await fetch(`/api/sessions/${encodeURIComponent(targetSid)}`);
+    if (!r.ok) throw new Error('Server returned ' + r.status);
+    const d = await r.json();
+
+    clearSession();
+    S.sid = targetSid; S.tid = ''; S.hasRun = true; S.phase = 'idle'; S.busy = false;
+    S.summary = d.session.summary || `Loaded patrol: ${hum(d.session.scenario_name)}.`;
+    S.originZone = (d.frames && d.frames[0]?.zone) || 'main_gate';
+
+    const frameZoneMap = {}, frameAlertMap = {};
+    (d.frames || []).forEach(f => { frameZoneMap[f.frame_id] = f.zone; });
+
+    (d.alerts || []).forEach(a => {
+      const zone = frameZoneMap[a.frame_id] || 'main_gate';
+      S.alerts.push({
+        alert_id: a.alert_id, frame_id: a.frame_id, timestamp: a.timestamp,
+        severity: a.severity, rule_name: a.rule_name, reason: a.reason,
+        recommended_action: a.recommended_action,
+        action_mode: a.action_mode || 'ALERT_ONLY',
+        system_command: a.system_command || null,
+        hitl_options: a.hitl_options || [],
+        hitl_decision: a.hitl_decision || null,
+        origin_zone: a.origin_zone || S.originZone,
+        zone, done: Boolean(a.acknowledged),
+      });
+      const prev = frameAlertMap[a.frame_id];
+      if (!prev || SEV_RANK[sevOf(a.severity)] < SEV_RANK[sevOf(prev.severity)]) frameAlertMap[a.frame_id] = a;
+    });
+
+    (d.frames || []).forEach(f => {
+      const a = frameAlertMap[f.frame_id];
+      S.frames.unshift({
+        id: f.frame_id, z: f.zone, t: f.timestamp, d: f.description,
+        o: f.detected_objects || [], sev: a ? sevOf(a.severity) : '', n: 0,
+      });
+      moveDrone(f.zone, f.frame_id, true);
+    });
+
+    const last = (d.frames || [])[d.frames.length - 1];
+    if (last) {
+      S.zone = last.zone;
+      S.alt = last.altitude_m;
+      setBattery(last.battery_pct, true);
+    }
+
+    $('chatLog').innerHTML = '';
+    addNote(`Inspecting ${hum(d.session.scenario_name)} (${fmtDateTime(d.session.created_at)}). Questions refer to this patrol.`);
+    renderAll();
+    toast(`Loaded patrol from ${fmtDateTime(d.session.created_at)}.`);
+  } catch (e) {
+    toast('Couldn’t load patrol report: ' + e.message, 'err');
+  }
+}
+async function clearAllHistory() {
+  const b = $('clearAllHistoryBtn');
+  if (!b.dataset.armed) {
+    b.dataset.armed = '1';
+    b.textContent = 'Click again to wipe DB';
+    setTimeout(() => { if (b.dataset.armed) resetClearBtn(); }, 4000);
+    return;
+  }
+  b.disabled = true;
+  b.textContent = 'Clearing…';
+  try {
+    const r = await fetch('/api/reset', { method: 'POST' });
+    if (!r.ok) throw new Error('Server returned ' + r.status);
+    resetClearBtn();
+    resetAll();
+    $('historyCount').textContent = '0';
+    toast('All saved patrols cleared from NeonDB.');
+  } catch (e) {
+    resetClearBtn();
+    b.disabled = false;
+    toast('Couldn’t clear history: ' + e.message, 'err');
+  }
+}
+
+function clearSearchFields() {
+  ['drawerQuery', 'drawerZone', 'drawerTime', 'drawerObject'].forEach(i => $(i).value = '');
+  syncQueryHint();
+}
+function syncQueryHint() {
+  const on = !!$('drawerQuery').value.trim();
+  $('queryHint').classList.toggle('hidden', !on);
+  $('drawerZone').disabled = on;
+  $('drawerTime').disabled = on;
+  $('drawerObject').disabled = on;
+}
+function drawerRow(f) {
+  const chips = (f.o || []).slice(0, 3).map(o => `<span class="px-2 py-0.5 rounded-sm bg-surface-container-high border border-outline/80 text-primary font-mono text-[11px]">${esc(o)}</span>`).join('');
+  return `<article class="p-3.5 rounded-md bg-surface border border-outline flex flex-col gap-1.5">
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-mono text-mono-sm text-on-surface-variant">${f.t ? utc(f.t) + ' UTC' : ''}${f.id != null ? ' · Frame ' + esc(f.id) : ''}</span>
+      <div class="flex gap-1.5">${chips}</div>
+    </div>
+    <span class="text-label-md text-primary font-medium">${esc(titleZone(f.z))}</span>
+    <p class="text-body-sm">${esc(f.d)}</p>
+  </article>`;
+}
+async function runSearch() {
+  const p = new URLSearchParams();
+  const q = $('drawerQuery').value.trim(), o = $('drawerObject').value.trim(), z = $('drawerZone').value, tw = $('drawerTime').value;
+  if ($('drawerScope').checked && S.sid) p.set('session_id', S.sid);
+  if (q) {
+    p.set('q', q);
+  } else {
+    if (o) p.set('object_type', o);
+    if (z) p.set('zone', z);
+    if (tw) {
+      const day = (S.frames[0]?.t || new Date().toISOString()).slice(0, 10);
+      p.set('start_time', day + (tw === 'night' ? 'T00:00:00Z' : 'T06:00:00Z'));
+      p.set('end_time', day + (tw === 'night' ? 'T05:00:00Z' : 'T18:00:00Z'));
+    }
+  }
+  $('drawerResults').innerHTML = '<p class="text-body-sm text-on-surface-variant py-6 text-center">Searching…</p>';
+  try {
+    const r = await fetch('/api/frames?' + p);
+    if (!r.ok) throw new Error('Server returned ' + r.status);
+    const d = await r.json();
+    const rows = (d.results || []).map(i => {
+      const m = i.metadata || {};
+      return d.mode === 'semantic'
+        ? { id: m.frame_id, z: m.zone, t: m.timestamp, d: i.content, o: [] }
+        : { id: i.frame_id, z: i.zone, t: i.timestamp, d: i.description, o: i.detected_objects || [] };
+    });
+    $('searchMeta').textContent = rows.length ? `${rows.length} matching frame${rows.length > 1 ? 's' : ''}` : 'No matches';
+    $('drawerResults').innerHTML = rows.length ? rows.map(drawerRow).join('') : '<p class="text-body-sm text-on-surface-variant py-6 text-center">No frames match. Try different words or fewer filters.</p>';
+  } catch (e) {
+    $('drawerResults').innerHTML = `<p class="text-body-sm text-error py-6 text-center">Search failed: ${esc(e.message)}</p>`;
+  }
+}
+function openDrawer(zone) {
+  clearSearchFields();
+  if (zone) $('drawerZone').value = zone;
+  $('searchDrawer').showModal();
+  runSearch();
+}
+
+function setTfMode(m) {
+  S.tfMode = m;
+  $('tfTextFields').classList.toggle('hidden', m !== 'text');
+  $('tfImageFields').classList.toggle('hidden', m !== 'image');
+  $('tfImageFields').classList.toggle('flex', m === 'image');
+  const on = 'h-8 rounded-sm text-label-md font-semibold bg-surface-container-high text-on-surface';
+  const off = 'h-8 rounded-sm text-label-md font-semibold text-on-surface-variant hover:text-on-surface';
+  $('modeTextBtn').className = m === 'text' ? on : off;
+  $('modeImageBtn').className = m === 'image' ? on : off;
+  $('modeTextBtn').setAttribute('aria-selected', m === 'text');
+  $('modeImageBtn').setAttribute('aria-selected', m === 'image');
+}
+function tfTimestamp() {
+  const w = $('tfWhen').value;
+  if (w === 'now') return new Date().toISOString();
+  const day = (S.frames[0]?.t || new Date().toISOString()).slice(0, 10);
+  return `${day}${w === 'night' ? 'T00:15:00Z' : 'T12:00:00Z'}`;
+}
+
+async function submitTestFrame(e) {
+  e.preventDefault();
+  const er = $('tfErr'), b = $('tfSubmit');
+  er.classList.add('hidden');
+  const zone = $('tfZone').value, ts = tfTimestamp();
+  const alt = parseFloat($('tfAlt').value);
+  const bat = parseInt($('tfBat').value, 10);
+  const finalAlt = isNaN(alt) ? 120 : alt;
+  const finalBat = isNaN(bat) ? 80 : clamp(bat, 0, 100);
+
+  let url, opts, loadingLabel = 'Analyzing…';
+  if (S.tfMode === 'text') {
+    if (!$('tfDesc').value.trim()) {
+      er.textContent = 'Describe what the drone sees first.';
+      er.classList.remove('hidden');
+      return;
+    }
+    url = '/api/patrol/custom-text';
+    opts = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session_id: S.sid,
+        zone,
+        timestamp: ts,
+        altitude_m: finalAlt,
+        battery_pct: finalBat,
+        description: $('tfDesc').value.trim(),
+        detected_objects: $('tfObjs').value,
+      }),
+    };
+  } else {
+    const files = Array.from($('tfFile').files || [])
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!files.length) {
+      er.textContent = 'Choose at least one image first.';
+      er.classList.remove('hidden');
+      return;
+    }
+    const fd = new FormData();
+    files.forEach(f => fd.append('files', f));
+    fd.append('zone', zone);
+    fd.append('timestamp', ts);
+    fd.append('altitude_m', String(finalAlt));
+    fd.append('battery_pct', String(finalBat));
+    if (S.sid) fd.append('session_id', S.sid);
+    url = '/api/patrol/custom-image';
+    opts = { method: 'POST', body: fd };
+    loadingLabel = files.length > 1 ? `Analyzing ${files.length} frames…` : 'Analyzing…';
+  }
+
+  b.disabled = true;
+  b.textContent = loadingLabel;
+  try {
+    const r = await fetch(url, opts);
+    if (!r.ok) throw new Error('Server returned ' + r.status);
+    const d = await r.json();
+    (d.events || []).forEach(ev => onPatrol(ev));
+    $('testFrameDialog').close();
+    $('tfDesc').value = '';
+    $('tfObjs').value = '';
+    $('tfFile').value = '';
+    refreshHistoryCount();
+    const msg = d.count > 1
+      ? `Analyzed and indexed ${d.count} VisDrone frames.`
+      : (d.vision?.description ? 'Image analysed: ' + d.vision.description : 'Frame analysed and indexed.');
+    toast(msg);
+  } catch (err) {
+    er.textContent = 'Couldn’t analyze the frame: ' + err.message;
+    er.classList.remove('hidden');
+  } finally {
+    b.disabled = false;
+    b.textContent = 'Analyze and index frame';
+  }
+}
+
+function openAnalyst() {
+  $('analystDrawer').showModal();
+  const log = $('chatLog');
+  log.scrollTop = log.scrollHeight;
+  if (!$('chatInput').disabled) $('chatInput').focus();
+}
+function md(t) {
+  t = t.replace(/⚙\uFE0F? \*Using ([^*]+?)\.\.\.\*/g, (m, n) => `<span class="tool-tag">${esc(hum(n))}</span>\n\n`);
+  let h;
+  try { h = marked.parse(t, { breaks: true }); } catch { h = esc(t); }
+  return window.DOMPurify ? DOMPurify.sanitize(h) : h;
+}
+function addMsg(cls, html) {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.innerHTML = html;
+  const log = $('chatLog');
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+const addUser = t => addMsg('self-end max-w-[82%] px-3.5 py-2.5 rounded-md bg-surface-container-high border border-outline text-on-surface text-[13.5px] leading-snug animate-fade-up', esc(t));
+const addNote = t => { const d = addMsg('text-body-sm text-on-surface-variant bg-surface/65 border border-outline/70 rounded-md px-3.5 py-2.5', esc(t)); d.id = 'chatHint'; return d; };
+function resetChat() { $('chatLog').innerHTML = ''; addNote(CHAT_INTRO); }
+function paint(d, t) {
+  d._t = t; if (d._r) return;
+  d._r = requestAnimationFrame(() => {
+    d._r = 0;
+    const c = $('chatLog'), near = c.scrollHeight - c.scrollTop - c.clientHeight < 90;
+    d.innerHTML = md(d._t);
+    if (near) c.scrollTop = c.scrollHeight;
+  });
+}
+function lockChat() {
+  const noSession = !S.sid, locked = noSession || S.busy || S.pending || S.phase === 'run';
+  $('chatInput').disabled = locked;
+  $('sendBtn').disabled = locked;
+  $('chatInput').placeholder = noSession ? 'Run a patrol or open one from History…'
+    : S.pending ? 'Approve or decline the pending request in the Alerts panel…'
+    : S.phase === 'run' ? 'Wait for the patrol to finish…'
+    : 'Ask about frames, alerts, or guard dispatch…';
+  document.querySelectorAll('[data-prompt], #dispatchChip').forEach(b => b.disabled = locked);
+}
+function handledNote() {
+  const done = S.alerts.filter(a => a.done);
+  if (!done.length) return '';
+  return `\n\n[Operator note: these alerts are already handled, so do not list them or recommend actions for them: ${done.map(a => `${hum(a.rule_name)} (frame ${a.frame_id})`).join('; ')}. Only open alerts need action.]`;
+}
+function dispatchText() {
+  const top = [...openAlerts()].sort((a, b) => SEV_RANK[sevOf(a.severity)] - SEV_RANK[sevOf(b.severity)])[0];
+  return `Dispatch a security guard to ${top?.zone || S.zone || 'main_gate'} immediately.`;
+}
+async function chatRun(url, body, onFinalText) {
+  S.busy = true; lockChat();
+  const bubble = addMsg('self-stretch bg-surface/80 border border-outline/80 rounded-md px-4 py-3 md animate-fade-up', '<span class="dots"><i></i><i></i><i></i></span>');
+  let text = '', bad = false;
+  const ctl = new AbortController();
+  S.chatAbort = ctl;
+  try {
+    await readSSE(url, body, ev => {
+      if (ev.thread_id) S.tid = ev.thread_id;
+      if (ev.token) { text += ev.token; paint(bubble, text); }
+      if (ev.interrupt) routeHitlToAlerts(ev.interrupt);
+      if (ev.error) { bad = true; bubble.innerHTML = `<span class="text-error">Something went wrong: ${esc(ev.error)}</span>`; }
+    }, ctl.signal);
+  } catch (e) {
+    if (e.name !== 'AbortError') { bad = true; bubble.innerHTML = `<span class="text-error">Couldn’t reach the analyst: ${esc(e.message)}</span>`; }
+  }
+  if (!text && !bad) bubble.remove();
+  if (onFinalText && text) onFinalText(text.replace(/⚙\uFE0F? \*Using [^*]+?\.\.\.\*/g, '').trim());
+  S.busy = false; S.chatAbort = null; lockChat();
+  if ($('analystDrawer').open && !$('chatInput').disabled) $('chatInput').focus();
+}
+function send(m) {
+  m = m.trim();
+  if (!m || S.busy || S.pending || !S.sid) return;
+  $('chatInput').value = '';
+  addUser(m);
+  chatRun('/api/chat/stream', { message: m + handledNote(), thread_id: S.tid, session_id: S.sid, model: $('modelSelect').value });
+}
+
+function routeHitlToAlerts(prompt) {
+  S.pending = true;
+  S.agentHitls.unshift({
+    id: 'hitl-' + Date.now(),
+    prompt,
+    resolved: false,
+    decision: null,
+    result: '',
+  });
+  addNote('Approval request sent to the Alerts panel.');
+  $('analystDrawer').close();
+  renderAll();
+  toast('Approval required — review and respond in the Alerts panel.');
+}
+
+function resumeAgentHitl(hitlId, decision) {
+  const item = S.agentHitls.find(h => h.id === hitlId);
+  if (item) {
+    item.resolved = true;
+    item.decision = decision;
+    item.result = decision === 'yes' ? 'Executing approved action…' : 'Action declined.';
+  }
+  S.pending = false;
+  renderAll();
+  chatRun(
+    '/api/chat/resume',
+    { decision, thread_id: S.tid, session_id: S.sid, model: $('modelSelect').value },
+    finalText => {
+      if (item && finalText) {
+        item.result = finalText;
+        renderAlerts();
+      }
+    }
+  );
+}
+
+document.addEventListener('click', e => {
+  const t = e.target;
+  const zone = t.closest('[data-zone]');
+  const a = t.closest('[data-ack]');
+  const hitlAlert = t.closest('[data-hitl-alert]');
+  const agentHitl = t.closest('[data-agent-hitl]');
+  const p = t.closest('[data-prompt]');
+  const s = t.closest('[data-session]');
+
+  if (zone) openDrawer(zone.dataset.zone);
+  else if (a) ack(a.dataset.ack, a);
+  else if (hitlAlert) submitAlertHitl(hitlAlert.dataset.hitlAlert, hitlAlert.dataset.hitlDecision, hitlAlert);
+  else if (agentHitl) resumeAgentHitl(agentHitl.dataset.hitlId, agentHitl.dataset.agentHitl);
+  else if (p) send(p.dataset.prompt);
+  else if (s) inspectSession(s.dataset.session);
+});
+document.addEventListener('keydown', e => {
+  const g = e.target.closest && e.target.closest('[data-zone]');
+  if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDrawer(g.dataset.zone); }
+});
+$('runPatrolBtn').onclick = startPatrol;
+$('resetBtn').onclick = resetAll;
+$('dispatchChip').onclick = () => send(dispatchText());
+$('openAnalystBtn').onclick = openAnalyst;
+$('closeAnalystBtn').onclick = () => $('analystDrawer').close();
+$('analystDrawer').addEventListener('click', e => { if (e.target === $('analystDrawer')) $('analystDrawer').close(); });
+$('openHistoryBtn').onclick = openHistory;
+$('closeHistoryBtn').onclick = () => $('historyDrawer').close();
+$('historyDrawer').addEventListener('click', e => { if (e.target === $('historyDrawer')) $('historyDrawer').close(); });
+$('clearAllHistoryBtn').onclick = clearAllHistory;
+$('openSearchDrawerBtn').onclick = () => openDrawer('');
+$('closeDrawerBtn').onclick = () => $('searchDrawer').close();
+$('searchDrawer').addEventListener('click', e => { if (e.target === $('searchDrawer')) $('searchDrawer').close(); });
+$('drawerForm').addEventListener('submit', e => { e.preventDefault(); runSearch(); });
+$('drawerQuery').addEventListener('input', syncQueryHint);
+$('drawerZone').addEventListener('change', runSearch);
+$('drawerTime').addEventListener('change', runSearch);
+$('drawerScope').addEventListener('change', runSearch);
+$('drawerResetBtn').onclick = () => { clearSearchFields(); runSearch(); };
+$('addFrameBtn').onclick = () => {
+  $('tfErr').classList.add('hidden');
+  if (S.zone) $('tfZone').value = S.zone;
+  if (S.alt != null) $('tfAlt').value = S.alt;
+  if (batShown != null) $('tfBat').value = batShown;
+  $('testFrameDialog').showModal();
+};
+$('closeTfBtn').onclick = () => $('testFrameDialog').close();
+$('testFrameDialog').addEventListener('click', e => { if (e.target === $('testFrameDialog')) $('testFrameDialog').close(); });
+$('modeTextBtn').onclick = () => setTfMode('text');
+$('modeImageBtn').onclick = () => setTfMode('image');
+$('tfForm').addEventListener('submit', submitTestFrame);
+$('chatForm').addEventListener('submit', e => { e.preventDefault(); send($('chatInput').value); });
+
+async function initApp() {
+  buildMap();
+  setTfMode('text');
+  resetChat();
+  renderAll();
+  paintBattery();
+  refreshHistoryCount();
+  try {
+    const r = await fetch('/api/meta');
+    if (!r.ok) throw new Error('Server returned ' + r.status);
+    const m = await r.json();
+    const scenarios = Array.isArray(m.scenarios)
+      ? m.scenarios.map(x => typeof x === 'string' ? { id: x, label: hum(x) } : x)
+      : [];
+    $('scenarioSelect').innerHTML = scenarios.map(s => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join('');
+    const models = Array.isArray(m.models)
+      ? m.models.map(x => typeof x === 'string' ? [hum(x), x] : [x.label || x.name || x.id, x.id || x.value])
+      : Object.entries(m.models || {});
+    $('modelSelect').innerHTML = models.map(([label, id]) => `<option value="${esc(id)}"${id === m.default_model ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  } catch (e) {
+    S.phase = 'err';
+    S.summary = 'Can’t reach the server. Start it with “uvicorn main:app --reload”, then refresh this page.';
+    renderTop();
+    toast('Couldn’t load scenarios and models: ' + e.message, 'err');
+  }
+}
+initApp();
+</script>
+</body>
+</html>
