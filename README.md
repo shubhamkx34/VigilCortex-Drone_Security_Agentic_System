@@ -7,7 +7,7 @@
 [![LangSmith](https://img.shields.io/badge/LangSmith-Evaluated-FF6B00)](https://smith.langchain.com/)
 [![Vercel](https://img.shields.io/badge/Deployed-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com/)
 
-**Live Deployment:** https://vigilcortex.vercel.app/
+**Live Deployment:** https://vigilcortex-drone-security-agentic-system-6x3i.onrender.com/
 
 VigilCortex is an autonomous drone security operations platform and agentic AI analyst built to monitor an input dataset, for now it has 4-zone property (**Main Gate**, **Parking Bay**, **Restricted Warehouse**, and **North Perimeter**). It processes multi-zone patrol telemetry and aerial imagery, separates zero-permission flight safety overrides from Human-in-the-Loop (HITL) security decisions, dual-indexes every frame in Neon PostgreSQL and PGVector, and powers grounded post-patrol investigation via a stateful LangGraph agent.
 
