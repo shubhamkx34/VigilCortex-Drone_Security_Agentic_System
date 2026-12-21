@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 import uvicorn
 from fastapi import FastAPI, Request, UploadFile, File, Form
-from fastapi.responses import StreamingResponse, JSONResponse
+from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 from fastapi.templating import Jinja2Templates
 from langchain_core.messages import HumanMessage, AIMessage, AIMessageChunk, ToolMessage
 from langgraph.types import Command
@@ -52,6 +52,14 @@ def sse_data(payload: dict) -> str:
 
 
 #*****************************************************************************************************************************
+
+LOGO_PATH = Path(__file__).resolve().parent / "templates" / "logo.png"
+
+@app.get("/logo.png", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return FileResponse(LOGO_PATH, media_type="image/png")
+
 # Frontend & Health Routes
 @app.get("/")
 async def home(request: Request):
